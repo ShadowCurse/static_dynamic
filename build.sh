@@ -16,7 +16,7 @@ fi
 mkdir -p tests_c/build
 
 # Tests that run with the linker loaded normally.
-for t in linker tls pthread; do
+for t in linker tls pthread exit; do
   $CC "tests_c/$t.c" $CFLAGS -O3 -o "tests_c/build/$t"
   echo "built tests_c/build/$t"
 done

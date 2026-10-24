@@ -53,6 +53,7 @@ echo "############# C tests #############"
 run tests_c/build/linker              0
 run tests_c/build/tls                 0
 run tests_c/build/pthread             0
+run tests_c/build/exit                3 "output must be flushed"
 # No linker
 run tests_c/build/fallback_tls        0
 run tests_c/build/fallback_crash    139 # SIGSEGV
@@ -66,5 +67,6 @@ run zig-out/bin/stack_trace_crash        134 "panic on purpose"
 run zig-out/bin/std                        0
 run zig-out/bin/std_thread                 0
 run zig-out/bin/std_thread_libc_crash    139 # SIGSEGV
+run zig-out/bin/exit                       3 "output must be flushed"
 # No linker
 run zig-out/bin/fallback                   0

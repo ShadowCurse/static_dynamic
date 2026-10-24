@@ -460,11 +460,42 @@ static int sd_c_tls_init(sd_u64* sp) {
 
 extern void sd_stage2_entry(void);
 
+// This symbol is loaded same way as ones in the `sd_got` table, but it is not
+// in the table since users should not call it directly. If it is loaded
+// successfully, it will be called in the `stage2_entry` bellow.
+__attribute__((used))
+static void* sd_libc_start_main;
+
+// If `__libc_start_main` is present, call `main` through it the same way
+// `_start` of a dynamically linked program does, so the `libc` runs its exit
+// path after `main` returns (flushes stdio, runs `atexit` handlers and the
+// linker `rtld_fini`, which the linker passes in `rdx` on x86_64 and `x0` on
+// aarch64). Otherwise call `main` and exit directly.
+//
+// References:
+// - https://elixir.bootlin.com/glibc/glibc-2.44.9000/source/sysdeps/x86_64/start.S
+// - https://elixir.bootlin.com/glibc/glibc-2.44.9000/source/sysdeps/aarch64/start.S
 #if defined(__x86_64__)
   asm(
       ".local sd_stage2_entry\n"
       ".type sd_stage2_entry, @function\n"
       "sd_stage2_entry:\n"
+      "    movq sd_libc_start_main(%rip), %rax\n"
+      "    testq %rax, %rax\n"       // check if `sd_libc_start_main` is non zero
+      "    jz 1f\n"                  // if it is, jump to `1` and then strait into `main`
+      "    xorl %ebp, %ebp\n"
+      "    movq %rdx, %r9\n"          // rtld_fini
+      "    movq (%rsp), %rsi\n"       // argc
+      "    leaq 8(%rsp), %rdx\n"      // argv
+      "    andq $-16, %rsp\n"
+      "    pushq %rax\n"              // padding to keep the stack 16 byte aligned
+      "    pushq %rsp\n"              // stack_end
+      "    xorl %r8d, %r8d\n"         // fini
+      "    xorl %ecx, %ecx\n"         // init
+      "    leaq main(%rip), %rdi\n"
+      "    call *%rax\n"
+      "    ud2\n"
+      "1:\n"
       "    movq (%rsp), %rdi\n"
       "    leaq 8(%rsp), %rsi\n"
       "    call main\n"
@@ -479,6 +510,24 @@ extern void sd_stage2_entry(void);
       ".local sd_stage2_entry\n"
       ".type sd_stage2_entry, %function\n"
       "sd_stage2_entry:\n"
+      "    adrp x9, sd_libc_start_main\n" // put into x9 address of the host page containing __libc_start_main
+                                          // relative to the current instruction pointer
+      "    ldr x9, [x9, :lo12:sd_libc_start_main]\n" // add low 12 bits (`lo12`) to the x9 to get address of
+                                                     // __libc_start_main and load the value into x9
+      "    cbz x9, 1f\n"
+      "    mov x29, #0\n"
+      "    mov x30, #0\n"
+      "    mov x5, x0\n"              // rtld_fini
+      "    ldr x1, [sp]\n"            // argc
+      "    add x2, sp, #8\n"          // argv
+      "    mov x6, sp\n"              // stack_end
+      "    mov x3, #0\n"              // init
+      "    mov x4, #0\n"              // fini
+      "    adrp x0, main\n"
+      "    add x0, x0, :lo12:main\n"
+      "    blr x9\n"
+      "    udf #0\n"
+      "1:\n"
       "    ldr x0, [sp]\n"
       "    add x1, sp, #8\n"
       "    bl main\n"
@@ -637,17 +686,18 @@ void sd_stage2_bypass(sd_u64* sp, sd_error e) {
 // This specifies what library we want and what symbols from it we want. The
 // result will be placed in the `got`, one entry per symbol excluding
 // `libc.so.6` which specifies the library to get symbols from.
-static const char sd_strtab_str[] = "\000libc.so.6\000dlopen\000dlsym\000dlclose\000dlerror\000";
+static const char sd_strtab_str[] =
+  "\000libc.so.6\000dlopen\000dlsym\000dlclose\000dlerror\000__libc_start_main\000";
 
 #define SD_DYN_NUM 9
-#define SD_SYMTAB_NUM 5
+#define SD_SYMTAB_NUM 6
 
 // Additional tables we need for linker setup. These need to be persistent, so put them into `.bss`.
 static struct {
   sd_elf64_phdr phdrs [SD_PHDRS_MAX + 2];
   sd_elf64_dyn  dyn   [SD_DYN_NUM];
   sd_elf64_sym  symtab[SD_SYMTAB_NUM];
-  sd_elf64_rela rela  [sizeof(sd_got_t) / sizeof(void*)];
+  sd_elf64_rela rela  [sizeof(sd_got_t) / sizeof(void*) + 1]; // + 1 for __libc_start_main
   char          linker_path[SD_LINKER_PATH_MAX];
 } sd_data;
 
@@ -750,19 +800,20 @@ void sd_stage1_entry(sd_u64* sp) {
   };
 
   // These are offsets into the `sd_strtab_str`
-  sd_u32 strtab_libc_off         =  1;
-  sd_u32 strtab_dlopen_name_off  = 11;
-  sd_u32 strtab_dlsym_name_off   = 18;
-  sd_u32 strtab_dlclose_name_off = 24;
-  sd_u32 strtab_dlerror_name_off = 32;
+  sd_u32 strtab_libc_off                 =  1;
+  sd_u32 strtab_dlopen_name_off          = 11;
+  sd_u32 strtab_dlsym_name_off           = 18;
+  sd_u32 strtab_dlclose_name_off         = 24;
+  sd_u32 strtab_dlerror_name_off         = 32;
+  sd_u32 strtab_libc_start_main_name_off = 40;
 
   sd_data.dyn[0] = (sd_elf64_dyn){ .d_tag = SD_DT_NEEDED,  .d_un.d_val = strtab_libc_off           };
   sd_data.dyn[1] = (sd_elf64_dyn){ .d_tag = SD_DT_STRTAB,  .d_un.d_val = (sd_u64)sd_strtab_str     };
   sd_data.dyn[2] = (sd_elf64_dyn){ .d_tag = SD_DT_STRSZ,   .d_un.d_val = sizeof(sd_strtab_str) - 1 };
-  sd_data.dyn[3] = (sd_elf64_dyn){ .d_tag = SD_DT_SYMTAB,  .d_un.d_val = (sd_u64)sd_data.symtab  };
+  sd_data.dyn[3] = (sd_elf64_dyn){ .d_tag = SD_DT_SYMTAB,  .d_un.d_val = (sd_u64)sd_data.symtab    };
   sd_data.dyn[4] = (sd_elf64_dyn){ .d_tag = SD_DT_SYMENT,  .d_un.d_val = sizeof(sd_elf64_sym)      };
-  sd_data.dyn[5] = (sd_elf64_dyn){ .d_tag = SD_DT_RELA,    .d_un.d_val = (sd_u64)sd_data.rela    };
-  sd_data.dyn[6] = (sd_elf64_dyn){ .d_tag = SD_DT_RELASZ,  .d_un.d_val = sizeof(sd_data.rela)    };
+  sd_data.dyn[5] = (sd_elf64_dyn){ .d_tag = SD_DT_RELA,    .d_un.d_val = (sd_u64)sd_data.rela      };
+  sd_data.dyn[6] = (sd_elf64_dyn){ .d_tag = SD_DT_RELASZ,  .d_un.d_val = sizeof(sd_data.rela)      };
   sd_data.dyn[7] = (sd_elf64_dyn){ .d_tag = SD_DT_RELAENT, .d_un.d_val = sizeof(sd_elf64_rela)     };
   sd_data.dyn[8] = (sd_elf64_dyn){ .d_tag = SD_DT_NULL,    .d_un.d_val = 0                         };
 
@@ -799,6 +850,15 @@ void sd_stage1_entry(sd_u64* sp) {
     .st_value = 0,
     .st_size  = 0
   };
+  sd_data.symtab[5] = (sd_elf64_sym){
+    .st_name  = strtab_libc_start_main_name_off,
+    .st_info  = 0x22, // use STB_WEAK so we don't fail if libc does not have __libc_start_main,
+                      // though it would be weird if this ever happens
+    .st_other = 0,
+    .st_shndx = 0,
+    .st_value = 0,
+    .st_size  = 0
+  };
 
   // Tell the linker where to write function pointers inside `got` table
   sd_data.rela[0] = (sd_elf64_rela){
@@ -819,6 +879,11 @@ void sd_stage1_entry(sd_u64* sp) {
   sd_data.rela[3] = (sd_elf64_rela){
     .r_offset = (sd_u64)(&sd_got) + 3 * sizeof(sd_u64),
     .r_info   = (sd_u64)4 << 32 | SD_ARCH_GLOB_DAT ,
+    .r_addend = 0
+  };
+  sd_data.rela[4] = (sd_elf64_rela){
+    .r_offset = (sd_u64)(&sd_libc_start_main),
+    .r_info   = (sd_u64)5 << 32 | SD_ARCH_GLOB_DAT ,
     .r_addend = 0
   };
 

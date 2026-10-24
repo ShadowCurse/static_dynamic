@@ -24,6 +24,7 @@ pub fn build(b: *std.Build) void {
     const tests_step = b.step("tests", "Build the Zig test programs");
     // Tests that run with the linker loaded normally.
     for ([_][]const u8{
+        "exit",
         "linker",
         "no_fallback_thread_crash",
         "pthread",
