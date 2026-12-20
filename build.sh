@@ -1,29 +1,39 @@
-#!/bin/sh
+#!/bin/bash
 # Usage:
-# ./build.sh         => builds example
-# ./build.sh "tests" => bulds test binaries
+# ./build.sh          => builds examples and tests
+# ./build.sh examples => builds examples
+# ./build.sh tests    => builds tests
 set -e
 
-CC=${CC:-gcc}
-# CC=clang
-CFLAGS="-static -nostartfiles -nodefaultlibs -nostdlib -fno-stack-protector -g"
+build_examples() {
+  echo "building C examples"
+  pushd ./examples/c
+  bash build.sh
+  popd
 
-if [ "$1" != "tests" ]; then
-  $CC static_dynamic_test.c $CFLAGS -O3 -o static_dynamic
-  exit 0
+  echo "building Zig examples"
+  pushd ./examples/zig
+  zig build -p ../../build/examples/zig --prefix-exe-dir .
+  popd
+}
+
+build_tests() {
+  echo "building C tests"
+  pushd ./tests/c
+  bash build.sh
+  popd
+
+  echo "building Zig tests"
+  pushd ./tests/zig
+  zig build -p ../../build/tests/zig --prefix-exe-dir .
+  popd
+}
+
+if [ "$1" == "examples" ]; then
+  build_examples
+elif [ "$1" == "tests" ]; then
+  build_tests
+else
+  build_examples
+  build_tests
 fi
-
-mkdir -p tests_c/build
-
-# Tests that run with the linker loaded normally.
-for t in linker tls pthread exit; do
-  $CC "tests_c/$t.c" $CFLAGS -O3 -o "tests_c/build/$t"
-  echo "built tests_c/build/$t"
-done
-
-# Tests where dynamic linker loading fails because bounce binary does not exist
-for t in fallback_tls fallback_crash; do
-  $CC "tests_c/$t.c" $CFLAGS -O3 -DSD_BOUNCE_BINARY='"/sd_no_such_bounce_binary"' \
-      -o "tests_c/build/$t"
-  echo "built tests_c/build/$t"
-done

@@ -11,8 +11,8 @@ export fn main(argc: u64, argv: [*]const [*:0]const u8) callconv(.c) i32 {
     utils.assert(sd.got.result.success != 0);
 
     utils.assert(std.os.linux.elf_aux_maybe != null);
-    utils.assert_eq(std.os.linux.getauxval(std.elf.AT_PAGESZ), 4096);
-    utils.assert(std.os.linux.getauxval(std.elf.AT_PHDR) != 0);
+    utils.assert_eq(std.os.linux.getauxval(std.elf.AT.PAGESZ), 4096);
+    utils.assert(std.os.linux.getauxval(std.elf.AT.PHDR) != 0);
     utils.assert_eq(std.heap.pageSize(), 4096);
 
     var has_tls = false;

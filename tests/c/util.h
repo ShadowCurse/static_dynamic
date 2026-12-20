@@ -1,4 +1,4 @@
-#include "../static_dynamic.h"
+#include "static_dynamic.h"
 
 #if defined(__x86_64__)
   #define SYS_write      1

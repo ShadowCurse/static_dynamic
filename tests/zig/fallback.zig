@@ -38,7 +38,7 @@ export fn main(argc: u64, argv: [*]const [*:0]const u8) callconv(.c) i32 {
     utils.assert_eq(tl_bss[1], 0xbeef);
 
     utils.assert(std.os.linux.elf_aux_maybe != null);
-    utils.assert_eq(std.os.linux.getauxval(std.elf.AT_PAGESZ), 4096);
+    utils.assert_eq(std.os.linux.getauxval(std.elf.AT.PAGESZ), 4096);
     utils.assert(std.math.isPowerOfTwo(std.os.linux.tls.area_desc.alignment));
 
     // Zig threads should work

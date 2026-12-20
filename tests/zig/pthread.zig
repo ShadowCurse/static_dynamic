@@ -22,7 +22,7 @@ fn body(_: ?*anyopaque) callconv(.c) ?*anyopaque {
     utils.assert(tp != main_tp);
 
     utils.assert(std.os.linux.elf_aux_maybe != null);
-    utils.assert_eq(std.os.linux.getauxval(std.elf.AT_PAGESZ), 4096);
+    utils.assert_eq(std.os.linux.getauxval(std.elf.AT.PAGESZ), 4096);
     utils.assert_eq(std.os.linux.tls.area_desc.size, area_size);
 
     utils.assert_eq(tl_u32, 5);

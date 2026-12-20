@@ -5,8 +5,7 @@
 set -u
 
 if [ "${1:-}" != "--no-build" ]; then
-  sh build.sh tests >/dev/null || exit 1
-  zig build tests || exit 1
+  bash build.sh tests
 fi
 
 out=$(mktemp)
@@ -50,23 +49,23 @@ run() {
 
 echo "############# C tests #############"
 # Linker is fine
-run tests_c/build/linker              0
-run tests_c/build/tls                 0
-run tests_c/build/pthread             0
-run tests_c/build/exit                3 "output must be flushed"
+run build/tests/c/linker              0
+run build/tests/c/tls                 0
+run build/tests/c/pthread             0
+run build/tests/c/exit                3 "output must be flushed"
 # No linker
-run tests_c/build/fallback_tls        0
-run tests_c/build/fallback_crash    139 # SIGSEGV
+run build/tests/c/fallback_tls        0
+run build/tests/c/fallback_crash    139 # SIGSEGV
 
 echo "############ Zig tests ############"
 # Linker is fine
-run zig-out/bin/linker                     0
-run zig-out/bin/no_fallback_thread_crash 134 "reached unreachable code"
-run zig-out/bin/pthread                    0
-run zig-out/bin/stack_trace_crash        134 "panic on purpose"
-run zig-out/bin/std                        0
-run zig-out/bin/std_thread                 0
-run zig-out/bin/std_thread_libc_crash    139 # SIGSEGV
-run zig-out/bin/exit                       3 "output must be flushed"
+run build/tests/zig/linker                     0
+run build/tests/zig/no_fallback_thread_crash 134 "reached unreachable code"
+run build/tests/zig/pthread                    0
+run build/tests/zig/stack_trace_crash        134 "panic on purpose"
+run build/tests/zig/std                        0
+run build/tests/zig/std_thread                 0
+run build/tests/zig/std_thread_libc_crash    139 # SIGSEGV
+run build/tests/zig/exit                       3 "output must be flushed"
 # No linker
-run zig-out/bin/fallback                   0
+run build/tests/zig/fallback                   0

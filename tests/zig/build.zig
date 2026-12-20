@@ -6,22 +6,11 @@ pub fn build(b: *std.Build) void {
 
     // tests cannot access `static_dynamic.zig` from the root, so create a module for them
     const sd_mod = b.createModule(.{
-        .root_source_file = b.path("static_dynamic.zig"),
+        .root_source_file = b.path("../../static_dynamic.zig"),
         .target = target,
         .optimize = optimize,
     });
 
-    const exe = create_exe(b, target, optimize, sd_mod, "static_dynamic", "static_dynamic_test.zig", null);
-    b.installArtifact(exe);
-
-    const run_step = b.step("run", "Run the app");
-    const run_cmd = b.addRunArtifact(exe);
-    run_step.dependOn(&run_cmd.step);
-
-    run_cmd.step.dependOn(b.getInstallStep());
-    run_cmd.addPassthruArgs();
-
-    const tests_step = b.step("tests", "Build the Zig test programs");
     // Tests that run with the linker loaded normally.
     for ([_][]const u8{
         "exit",
@@ -39,10 +28,10 @@ pub fn build(b: *std.Build) void {
             optimize,
             sd_mod,
             name,
-            b.fmt("tests_zig/{s}.zig", .{name}),
+            b.fmt("{s}.zig", .{name}),
             null,
         );
-        tests_step.dependOn(&b.addInstallArtifact(t_exe, .{}).step);
+        b.installArtifact(t_exe);
     }
 
     // Tests where dynamic linker loading fails because bounce binary does not exist
@@ -55,10 +44,10 @@ pub fn build(b: *std.Build) void {
             optimize,
             sd_mod,
             name,
-            b.fmt("tests_zig/{s}.zig", .{name}),
+            b.fmt("{s}.zig", .{name}),
             "blah",
         );
-        tests_step.dependOn(&b.addInstallArtifact(t_exe, .{}).step);
+        b.installArtifact(t_exe);
     }
 }
 
@@ -89,11 +78,8 @@ fn create_exe(
     if (bounce_binary) |path| {
         flags.append(b.allocator, b.fmt("-DSD_BOUNCE_BINARY=\"{s}\"", .{path})) catch @panic("OOM");
     }
-    mod.addCSourceFile(.{
-        .file = sd_c,
-        .flags = flags.items,
-    });
-    mod.addIncludePath(b.path("."));
+    mod.addCSourceFile(.{ .file = sd_c, .flags = flags.items });
+    mod.addIncludePath(b.path("../../"));
 
     return b.addExecutable(.{ .name = name, .root_module = mod });
 }

@@ -1,7 +1,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
-
-const sd = @import("static_dynamic.zig");
+const sd = @import("static_dynamic");
 
 // Disable default `_start` zig want to generate since `static_dynamic.h` already defines it.
 pub const _start = {};

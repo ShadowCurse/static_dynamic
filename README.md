@@ -35,6 +35,18 @@ This value can be overwritten by defining `SD_PHDRS_MAX` (default `16`).
 
 This value can be overwritten by defining `SD_LINKER_PATH_MAX` (default `128`).
 
+#### Examples
+
+Take a look at the `examples` directory.
+
+To build all examples run:
+
+```bash
+$ bash ./build.sh examples
+```
+
+Resulting binaries will be in `build/examples/*`
+
 ### C
 
 Just include the header to your application and ensure the `main` function signature is
@@ -86,11 +98,6 @@ be set by `__init_tls` call).
 >
 > In general it is better to avoid linking `musl` and just rely on raw syscalls
 > or functions obtained from loaded `glibc`.
-
-#### Example
-
-There is an example `static_dynamic_test.c` with `build.sh` that shows all of this and
-builds a simple `raylib` demo with this functionality
 
 ### Zig
 
@@ -166,16 +173,16 @@ Linking with `musl` does not work. Compiling with `link_libc = true` and
 issue by compiling Zig code to object files and doing external linking will hit
 same issues as the C version.
 
-#### Example
-
-All of the info above is also repeated in `build.zig` and `static_dynamic_test.zig`.
-
-### Tests
+### Testing
 
 ```bash
-# will compile tests with `bash ./built.sh tests` and `zig build tests` and run them
 $ bash ./test.sh
+# OR
+$ bash ./build.sh tests
+$ bash ./test.sh --no-build
 ```
+
+Resulting binaries will be in `build/tests/*`
 
 ## Acknowledgements
 
