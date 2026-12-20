@@ -1,3 +1,4 @@
+#define SD_IMPLEMENTATION
 #include "static_dynamic.h"
 
 #if defined(__x86_64__)

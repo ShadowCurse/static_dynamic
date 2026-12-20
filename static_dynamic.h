@@ -1,5 +1,14 @@
 // User API
 // ------------------------------------------------
+//
+// This header contains both declaration and implementation of the program startup procedures.
+// In most cases you want both, so include this file with `SD_IMPLEMENTATION` defined
+// ```c
+// #define SD_IMPLEMENTATION
+// #include "static_dynamic.h"
+// ```
+// In case where main application should not contain the implementation just omit `SD_IMPLEMENTATION`
+// define and later link the application with the object file that does.
 
 typedef unsigned short     sd_u16;
 typedef signed long        sd_i32;
@@ -45,9 +54,15 @@ typedef union {
 // This global acts a role of a `got` table (hence the name), so any references to the `got`
 // down bellow are references for this global. Here the linker will write
 // function pointers from the loaded `libc`.
-sd_got_t sd_got;
+#ifdef SD_IMPLEMENTATION
+  sd_got_t sd_got;
+#else
+  extern sd_got_t sd_got;
+#endif
 
-extern int main(int argc, char** argv);
+#ifdef SD_IMPLEMENTATION
+  extern int main(int argc, char** argv);
+#endif
 
 // In case somewone wants to change the default binary.
 #if !defined(SD_BOUNCE_BINARY)
@@ -78,8 +93,13 @@ extern int main(int argc, char** argv);
 // Do not call this if dynamic loader has already performed all the setup, this
 // will break loaded `libc`.
 __attribute__((unused))
-static int sd_c_tls_init(sd_u64* sp);
+#ifdef SD_IMPLEMENTATION
+  int sd_c_tls_init(sd_u64* sp);
+#else
+  extern int sd_c_tls_init(sd_u64* sp);
+#endif
 
+#ifdef SD_IMPLEMENTATION
 // Implementation
 // ------------------------------------------------
 
@@ -374,7 +394,7 @@ static sd_u64 sd_offset_from_alignment_64(sd_u64 v, sd_u64 a) {
   return v & (a - 1);
 }
 
-static int sd_c_tls_init(sd_u64* sp) {
+int sd_c_tls_init(sd_u64* sp) {
   sd_u64  argc = *sp;
   sd_u64* argv = sp + 1;
   sd_u64* envp = argv + argc + 1;
@@ -951,3 +971,5 @@ void _start(void);
     ".size _start, .-_start\n"
   );
 #endif
+
+#endif // SD_IMPLEMENTATION

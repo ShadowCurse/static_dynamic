@@ -71,6 +71,7 @@ fn create_exe(
     });
 
     const sd_c = b.addWriteFiles().add("static_dynamic.c",
+        \\#define SD_IMPLEMENTATION
         \\#include "static_dynamic.h"
     );
     var flags: std.ArrayList([]const u8) = .empty;

@@ -1,3 +1,4 @@
+#define SD_IMPLEMENTATION
 #include "static_dynamic.h"
 #include <stdio.h>
 #include <sys/auxv.h>

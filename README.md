@@ -52,6 +52,9 @@ Resulting binaries will be in `build/examples/*`
 Just include the header to your application and ensure the `main` function signature is
 
 ```c
+#define SD_IMPLEMENTATION
+#include "static_dynamic.h"
+
 int main(int argc, char** argv)
 ```
 
@@ -139,6 +142,7 @@ All you need to do is to add C source file to your `root_module`:
 
 ```zig
 const sd_c = b.addWriteFiles().add("static_dynamic.c",
+    \\#define SD_IMPLEMENTATION
     \\#include "static_dynamic.h"
 );
 root_module.addCSourceFile(.{
