@@ -11,7 +11,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const exe = create_exe(b, target, optimize, sd_mod, "zig_test", "static_dynamic_test.zig", null);
+    const exe = create_exe(b, target, optimize, sd_mod, "static_dynamic", "static_dynamic_test.zig", null);
     b.installArtifact(exe);
 
     const run_step = b.step("run", "Run the app");
@@ -19,7 +19,7 @@ pub fn build(b: *std.Build) void {
     run_step.dependOn(&run_cmd.step);
 
     run_cmd.step.dependOn(b.getInstallStep());
-    if (b.args) |args| run_cmd.addArgs(args);
+    run_cmd.addPassthruArgs();
 
     const tests_step = b.step("tests", "Build the Zig test programs");
     // Tests that run with the linker loaded normally.
