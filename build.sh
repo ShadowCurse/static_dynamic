@@ -13,7 +13,7 @@ build_examples() {
 
   echo "building Zig examples"
   pushd ./examples/zig
-  zig build -p ../../build/examples/zig --prefix-exe-dir .
+  bash build.sh
   popd
 }
 
