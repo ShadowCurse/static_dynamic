@@ -32,6 +32,19 @@ pub const got_t = extern union {
 
 pub const got = @extern(*const got_t, .{ .name = "sd_got" });
 
+/// Runs `.preinit_array`/`.init_array` constructors of the program. Since the binary is technically
+/// static, there is no-one else to run them: libc only does it for truly dynamic binaries.
+/// Call it once after you checked the `got.result.success`.
+/// Must be called only once.
+pub const run_init = @extern(
+    *const fn (argc: c_int, argv: [*]const [*:0]const u8) callconv(.c) void,
+    .{ .name = "sd_run_init" },
+);
+
+/// Runs destructors (`.fini_array`) of the program. Call it at the end of `main`, it is not called
+/// on `exit`. Must be called only once.
+pub const run_fini = @extern(*const fn () callconv(.c) void, .{ .name = "sd_run_fini" });
+
 /// Configures globals for the `std` to work properly. Should be called right at the start of `main`.
 ///
 /// Note: treads started with `std.Thread` should not touch functions loaded

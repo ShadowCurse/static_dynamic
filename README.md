@@ -177,6 +177,24 @@ Linking with `musl` does not work. Compiling with `link_libc = true` and
 issue by compiling Zig code to object files and doing external linking will hit
 same issues as the C version.
 
+### Constructors and destructors
+
+Since the binary is static, nothing runs its `.preinit_array`/`.init_array`
+constructors and `.fini_array` destructors (`__attribute__((constructor))` and
+`__attribute__((destructor))` functions): `libc` only does it for dynamic
+binaries. Instead call `sd_run_init` once `sd_got.success` is checked and
+`sd_run_fini` (`sd.run_fini`) at the end of `main`.
+
+```c
+int main(int argc, char** argv) {
+  if (!sd_got.success) return 1;
+  sd_run_init(argc, argv);
+  ...
+  sd_run_fini();
+  return 0;
+}
+```
+
 ### Testing
 
 ```bash

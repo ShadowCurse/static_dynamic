@@ -34,6 +34,20 @@ pub fn build(b: *std.Build) void {
         b.installArtifact(t_exe);
     }
 
+    const constructors_destructors_exe = create_exe(
+        b,
+        target,
+        optimize,
+        sd_mod,
+        "constructors_destructors",
+        "constructors_destructors.zig",
+        null,
+    );
+    constructors_destructors_exe.root_module.addCSourceFile(
+        .{ .file = b.path("lib.c"), .flags = &.{"-fno-stack-protector"} },
+    );
+    b.installArtifact(constructors_destructors_exe);
+
     // Tests where dynamic linker loading fails because bounce binary does not exist
     for ([_][]const u8{
         "fallback",

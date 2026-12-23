@@ -8,7 +8,7 @@ CFLAGS="-static -nostartfiles -nodefaultlibs -nostdlib -fno-stack-protector -g -
 mkdir -p ../../build/tests/c
 
 # Tests that run with the linker loaded normally.
-for t in linker tls pthread exit; do
+for t in linker tls pthread exit constructors_destructors; do
   $CC "$t.c" $CFLAGS -O3 -o "../../build/tests/c/$t"
   echo "built $t"
 done
@@ -18,3 +18,7 @@ for t in fallback_tls fallback_crash; do
   $CC "$t.c" $CFLAGS -O3 -DSD_BOUNCE_BINARY='"/sd_no_such_bounce_binary"' -o "../../build/tests/c/$t"
   echo "built $t"
 done
+
+$CC constructors_destructors.c $CFLAGS -O3 -DSD_BOUNCE_BINARY='"/sd_no_such_bounce_binary"' \
+  -o ../../build/tests/c/fallback_constructors_destructors
+echo "built fallback_constructors_destructors"

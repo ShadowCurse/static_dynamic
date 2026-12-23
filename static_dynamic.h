@@ -99,6 +99,20 @@ __attribute__((unused))
   extern int sd_c_tls_init(sd_u64* sp);
 #endif
 
+// Since the binary is technically static, there is no-one to run `.preinit_array`/`.init_array`/`.fini_array`
+// constructors. Libc only runs them for truly dynamic binaries.
+// These are the functions to run them.
+// Call `sd_run_init` once after you checked the `sd_got.success`.
+// Call `sd_run_fini` at the end of `main`.
+// Each must be called only once.
+#ifdef SD_IMPLEMENTATION
+  void sd_run_init(int argc, char** argv);
+  void sd_run_fini(void);
+#else
+  extern void sd_run_init(int argc, char** argv);
+  extern void sd_run_fini(void);
+#endif
+
 #ifdef SD_IMPLEMENTATION
 // Implementation
 // ------------------------------------------------
@@ -476,6 +490,33 @@ int sd_c_tls_init(sd_u64* sp) {
   __asm__ __volatile__("msr tpidr_el0, %0" :: "r"(tp) : "memory");
 #endif
   return SD_ERROR_NONE;
+}
+
+// Bounds of the arrays are defined by the linker.
+typedef void (*sd_init_fn)(int argc, char** argv, char** envp);
+typedef void (*sd_fini_fn)(void);
+extern sd_init_fn __preinit_array_start[] __attribute__((visibility("hidden")));
+extern sd_init_fn __preinit_array_end[]   __attribute__((visibility("hidden")));
+extern sd_init_fn __init_array_start[]    __attribute__((visibility("hidden")));
+extern sd_init_fn __init_array_end[]      __attribute__((visibility("hidden")));
+extern sd_fini_fn __fini_array_start[]    __attribute__((visibility("hidden")));
+extern sd_fini_fn __fini_array_end[]      __attribute__((visibility("hidden")));
+
+void sd_run_init(int argc, char** argv) {
+  char** envp = argv + argc + 1;
+  for (sd_init_fn* init = __preinit_array_start; init < __preinit_array_end; init += 1) {
+    (*init)(argc, argv, envp);
+  }
+  for (sd_init_fn* init = __init_array_start; init < __init_array_end; init += 1) {
+    (*init)(argc, argv, envp);
+  }
+}
+
+void sd_run_fini(void) {
+  // Libc calls in reverse order and so do we.
+  for (sd_fini_fn* fini = __fini_array_end; __fini_array_start < fini; fini -= 1) {
+    fini[-1]();
+  }
 }
 
 extern void sd_stage2_entry(void);
