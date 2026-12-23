@@ -24,7 +24,7 @@ typedef void* (*sd_dlsym_fn)(void *restrict handle, const char *restrict symbol)
 typedef int   (*sd_dlclose_fn)(void *handle);
 typedef char* (*sd_dlerror_fn)(void);
 
-typedef enum sd_u64 {
+typedef enum {
   SD_ERROR_NONE,
   SD_ERROR_TOO_MANY_PHDRS,
   SD_ERROR_NO_BOUNCE_BINARY,
