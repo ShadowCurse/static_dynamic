@@ -49,11 +49,11 @@ run() {
 
 echo "############# C tests #############"
 # Linker is fine
-run build/tests/c/linker                   0
-run build/tests/c/tls                      0
-run build/tests/c/pthread                  0
-run build/tests/c/exit                     3 "output must be flushed"
-run build/tests/c/constructors_destructors 0
+run build/tests/c/default/linker              0
+run build/tests/c/default/tls                 0
+run build/tests/c/default/pthread             0
+run build/tests/c/default/exit                3 "output must be flushed"
+run build/tests/c/default/init                0
 # No linker
 run build/tests/c/fallback_tls                        0
 run build/tests/c/fallback_crash                    139 # SIGSEGV

@@ -19,7 +19,7 @@ build_examples() {
 
 build_tests() {
   echo "building C tests"
-  pushd ./tests/c
+  pushd ./tests/c/default
   bash build.sh
   popd
 
