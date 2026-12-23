@@ -51,6 +51,11 @@ pub const run_fini = @extern(*const fn () callconv(.c) void, .{ .name = "sd_run_
 /// through `got` since in such threads `libc` will not have it's thread
 /// locals. It is better to use `pthread_create` instead.
 pub fn init(argc: u64, argv: [*]const [*:0]const u8) void {
+    // libc owns TLS and auxv.
+    if (@import("builtin").link_libc) {
+        return;
+    }
+
     const auxv = get_auxv(argc, argv);
     std.os.linux.elf_aux_maybe = auxv;
 
