@@ -102,7 +102,8 @@ __attribute__((unused))
 // Since the binary is technically static, there is no-one to run `.preinit_array`/`.init_array`/`.fini_array`
 // constructors. Libc only runs them for truly dynamic binaries.
 // These are the functions to run them.
-// Call `sd_run_init` once after you checked the `sd_got.success`.
+// Call `sd_run_init` once after you checked the `sd_got.success` and, if the shim is used, after
+// `sd_shim_init`.
 // Call `sd_run_fini` at the end of `main`.
 // Each must be called only once.
 #ifdef SD_IMPLEMENTATION
@@ -255,12 +256,13 @@ typedef struct {
 #define SD_DT_STRSZ   10
 #define SD_DT_SYMENT  11
 
-#define SD_PT_NULL    0
-#define SD_PT_LOAD    1
-#define SD_PT_DYNAMIC 2
-#define SD_PT_INTERP  3
-#define SD_PT_PHDR    6
-#define SD_PT_TLS     7
+#define SD_PT_NULL      0
+#define SD_PT_LOAD      1
+#define SD_PT_DYNAMIC   2
+#define SD_PT_INTERP    3
+#define SD_PT_PHDR      6
+#define SD_PT_TLS       7
+#define SD_PT_GNU_RELRO 0x6474e552
 
 #define SD_PF_X (1 << 0)
 #define SD_PF_W (1 << 1)
@@ -820,9 +822,14 @@ void sd_stage1_entry(sd_u64* sp) {
   sd_u32 phdrs_bytes = n_phdrs * sizeof(sd_elf64_phdr);
 
   // Copy original phdrs as they are except with modification to the PT_PHDR
-  // since they are now at a different address
+  // since they are now at a different address.
+  //
+  // PT_GNU_RELRO is dropped so the linker does not make the GOT read-only and
+  // `sd_shim_init` from `gen_shim.py` can write to it.
   for (sd_u32 i = 0; i < orig_n_phdrs; i += 1) {
-    if (orig_phdrs[i].p_type == SD_PT_PHDR) {
+    if (orig_phdrs[i].p_type == SD_PT_GNU_RELRO) {
+      sd_data.phdrs[i] = (sd_elf64_phdr){ .p_type = SD_PT_NULL };
+    } else if (orig_phdrs[i].p_type == SD_PT_PHDR) {
       sd_data.phdrs[i] = (sd_elf64_phdr){
         .p_type   = SD_PT_PHDR,
         .p_flags  = SD_PF_R,

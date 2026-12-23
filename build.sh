@@ -23,6 +23,11 @@ build_tests() {
   bash build.sh
   popd
 
+  echo "building C shim tests"
+  pushd ./tests/c/shim
+  bash build.sh
+  popd
+
   echo "building Zig tests"
   pushd ./tests/zig
   zig build -p ../../build/tests/zig --prefix-exe-dir .

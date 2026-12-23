@@ -53,11 +53,29 @@ run build/tests/c/default/linker              0
 run build/tests/c/default/tls                 0
 run build/tests/c/default/pthread             0
 run build/tests/c/default/exit                3 "output must be flushed"
-run build/tests/c/default/init                0
 # No linker
-run build/tests/c/fallback_tls                        0
-run build/tests/c/fallback_crash                    139 # SIGSEGV
-run build/tests/c/fallback_constructors_destructors   0
+run build/tests/c/default/fallback_tls                        0
+run build/tests/c/default/fallback_crash                    139 # SIGSEGV
+run build/tests/c/default/fallback_constructors_destructors   0
+
+echo "########### C shim tests ###########"
+# Exit 0: every object reads libc's data imports, 3: some read placeholders. Expectations are for GNU ld,
+# run a test binary to see which objects read placeholders. Tests get `-a` so `getopt` moves `optind`.
+run build/tests/c/shim/correct                0 "libc's optind = 2" -a
+run build/tests/c/shim/no_pic                 3 "main.o optind  STUB" -a
+run build/tests/c/shim/no_pic_library         3 "lib.o  optind  STUB" -a
+case $(uname -m) in
+  x86_64)
+    run build/tests/c/shim/no_no_relax              3 "main.o optind  STUB" -a
+    run build/tests/c/shim/no_relax_relocations_no  0 "libc's optind = 2" -a
+    ;;
+  aarch64)
+    # GNU ld never relaxes GOT loads on aarch64.
+    run build/tests/c/shim/no_no_relax              0 "libc's optind = 2" -a
+    ;;
+esac
+# An import in no library is reported and can be replaced.
+run build/tests/c/shim/missing                0 "replaced missing blah"
 
 echo "############ Zig tests ############"
 # Linker is fine

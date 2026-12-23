@@ -3,6 +3,12 @@
 The one header library to allow statically linked binaries to get access to the
 dynamic loading functionality.
 
+> [!NOTE]
+>
+> Currently only x86_64 and aarch64 are supported
+
+### static_dynamic.h
+
 The trick for doing this is to make the application do part of the kernel job
 and load the dynamic linker manually. This has the additional benefit of making
 the application `libc` version independent. The path to the linker is found
@@ -17,9 +23,32 @@ little space as possible and be non-intrusive as possible, the library keeps
 this data in a fixed minimal buffer in `.bss` (with default options it takes
 ~1.5K of space) and patches the auxiliary vector on the stack in place.
 
+### gen_shim.py
+
+Even if you can convert your application to only call `libc` through `dlsym`
+obtained pointers, it might be impossible to do so for thirdparty libraries.
+Also most languages assume dynamic linking by default and also rely on `libc`
+to be there. For such cases pretending to be a kernel is not enough anymore. We
+also need to pretend to be a linker (just a bit).
+
+When an application or library wants to call `libc` (or other libs) it does
+through some sort of `extern` call. When such binary is combined into an object
+file it is possible to obtain a list of these external entries which will be
+marked as `undefined` since when compiler was doing its job, it did not find
+these symbols anywhere. It is a job of a linker to connect such undefined
+entries to actual implementations in other object files. We can use this to our
+advantage though: if we create an object file which does contain all external
+functions other object files need, then the linker will connect them to our
+object(`shim`) and we gain control over what should happen when external
+functions or data is accessed.
+
+The exact implementation is defined in [`gen_shim.py`](gen_shim.py) so take a
+look there for more details.
+
 > [!NOTE]
 >
-> Currently only x86_64 and aarch64 are supported
+> There are some caveats with compiler and linker flags needed for external data
+> to work.
 
 ## Usage
 
@@ -183,7 +212,9 @@ Since the binary is static, nothing runs its `.preinit_array`/`.init_array`
 constructors and `.fini_array` destructors (`__attribute__((constructor))` and
 `__attribute__((destructor))` functions): `libc` only does it for dynamic
 binaries. Instead call `sd_run_init` once `sd_got.success` is checked and
-`sd_run_fini` (`sd.run_fini`) at the end of `main`.
+`sd_run_fini` (`sd.run_fini`) at the end of `main`. When the shim is used, call
+`sd_run_init` after `sd_shim_init`, since constructors may call forwarded
+functions.
 
 ```c
 int main(int argc, char** argv) {

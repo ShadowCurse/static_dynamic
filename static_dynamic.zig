@@ -1,5 +1,27 @@
 const std = @import("std");
 
+//- shim -----------------------------------------------------------------------------------------------------
+pub const shim_error = enum(u32) {
+    none = 0,
+    missing_imports = 1,
+};
+/// Configures shim trampolines. Should be called at the beginning of `main`.
+/// If it returns `missing_imports` error you can check what symbols could not be found with:
+/// ```zig
+/// for (0..sd.shim_targets_count.*) |i| {
+///     const name = sd.shim_targets_names[i] orelse continue;
+///     if (sd.shim_targets[i] == null) {
+///         // handle missing symbol
+///     }
+/// }
+/// ```
+/// `shim_targets` holds the function imports first and the data imports after them.
+pub const shim_init = @extern(*const fn () callconv(.c) shim_error, .{ .name = "sd_shim_init" });
+pub const shim_targets = @extern([*]?*anyopaque, .{ .name = "sd_shim_targets" });
+pub const shim_targets_names = @extern([*]const ?[*:0]const u8, .{ .name = "sd_shim_targets_names" });
+pub const shim_targets_count = @extern(*const u32, .{ .name = "sd_shim_targets_count" });
+
+//- static_dynamic -------------------------------------------------------------------------------------------
 pub const dlopen_fn = *const fn (path: [*c]const u8, flags: std.c.RTLD) callconv(.c) ?*anyopaque;
 pub const dlsym_fn = *const fn (noalias handle: ?*anyopaque, noalias symbol: [*c]const u8) callconv(.c) ?*anyopaque;
 pub const dlclose_fn = *const fn (handle: ?*anyopaque) callconv(.c) i32;
@@ -34,7 +56,7 @@ pub const got = @extern(*const got_t, .{ .name = "sd_got" });
 
 /// Runs `.preinit_array`/`.init_array` constructors of the program. Since the binary is technically
 /// static, there is no-one else to run them: libc only does it for truly dynamic binaries.
-/// Call it once after you checked the `got.result.success`.
+/// Call it once after you checked the `got.result.success` and, if the shim is used, after `shim_init`.
 /// Must be called only once.
 pub const run_init = @extern(
     *const fn (argc: c_int, argv: [*]const [*:0]const u8) callconv(.c) void,
