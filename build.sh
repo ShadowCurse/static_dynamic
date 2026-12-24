@@ -5,66 +5,54 @@
 # ./build.sh tests    => builds tests
 set -e
 
+LOG_DIR="$(pwd)/build/logs"
+mkdir -p "$LOG_DIR"
+
+names=()
+pids=()
+
+# run <name> <dir> <command...>
+run() {
+  local name=$1 dir=$2
+  shift 2
+  echo "building $name"
+  (cd "$dir" && "$@") >"$LOG_DIR/$name.log" 2>&1 &
+  names+=("$name")
+  pids+=($!)
+}
+
+wait_all() {
+  local failed=0
+  for i in "${!pids[@]}"; do
+    if wait "${pids[$i]}"; then
+      echo "ok     ${names[$i]}"
+    else
+      echo "FAILED ${names[$i]}:"
+      cat "$LOG_DIR/${names[$i]}.log"
+      failed=1
+    fi
+  done
+  return $failed
+}
+
 build_examples() {
-  echo "building C examples"
-  pushd ./examples/c
-  bash build.sh
-  popd
-
-  echo "building Zig examples"
-  pushd ./examples/zig
-  bash build.sh
-  popd
-
-  echo "building Odin examples"
-  pushd ./examples/odin
-  bash build.sh
-  popd
-
-  echo "building C3 examples"
-  pushd ./examples/c3
-  bash build.sh
-  popd
-
+  run examples_c ./examples/c bash build.sh
+  run examples_zig ./examples/zig bash build.sh
+  run examples_odin ./examples/odin bash build.sh
+  run examples_c3 ./examples/c3 bash build.sh
   if [ "$(uname -m)" = x86_64 ]; then
-    echo "building Jai examples"
-    pushd ./examples/jai
-    bash build.sh
-    popd
+    run examples_jai ./examples/jai bash build.sh
   fi
 }
 
 build_tests() {
-  echo "building C tests"
-  pushd ./tests/c/default
-  bash build.sh
-  popd
-
-  echo "building C shim tests"
-  pushd ./tests/c/shim
-  bash build.sh
-  popd
-
-  echo "building Zig tests"
-  pushd ./tests/zig
-  zig build -p ../../build/tests/zig --prefix-exe-dir .
-  popd
-
-  echo "building Odin tests"
-  pushd ./tests/odin
-  bash build.sh
-  popd
-
-  echo "building C3 tests"
-  pushd ./tests/c3
-  bash build.sh
-  popd
-
+  run tests_c ./tests/c/default bash build.sh
+  run tests_c_shim ./tests/c/shim bash build.sh
+  run tests_zig ./tests/zig zig build -p ../../build/tests/zig --prefix-exe-dir .
+  run tests_odin ./tests/odin bash build.sh
+  run tests_c3 ./tests/c3 bash build.sh
   if [ "$(uname -m)" = x86_64 ]; then
-    echo "building Jai tests"
-    pushd ./tests/jai
-    bash build.sh
-    popd
+    run tests_jai ./tests/jai bash build.sh
   fi
 }
 
@@ -76,3 +64,5 @@ else
   build_examples
   build_tests
 fi
+
+wait_all
