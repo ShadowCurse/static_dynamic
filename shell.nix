@@ -4,7 +4,8 @@ pkgs.mkShell {
 
   buildInputs = with pkgs; [
     raylib
-    musl
+
     gcc
+    zig
   ];
 }
