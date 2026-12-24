@@ -118,3 +118,17 @@ case $(uname -m) in
 esac
 # No linker
 run build/tests/c3/fallback                   0
+
+# Jai does not have aarch64 linux version yet.
+if [ "$(uname -m)" = x86_64 ]; then
+  echo "############# Jai tests #############"
+  # Linker is fine
+  run build/tests/jai/linker                     0
+  run build/tests/jai/constructors_destructors   0
+  run build/tests/jai/exit                       3 "output must be flushed"
+  run build/tests/jai/std                        0 "std works"
+  run build/tests/jai/threads                    0
+  run build/tests/jai/panic                    133 "panic on purpose" # SIGTRAP
+  # No linker
+  run build/tests/jai/fallback                   0
+fi

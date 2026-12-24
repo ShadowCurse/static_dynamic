@@ -25,6 +25,13 @@ build_examples() {
   pushd ./examples/c3
   bash build.sh
   popd
+
+  if [ "$(uname -m)" = x86_64 ]; then
+    echo "building Jai examples"
+    pushd ./examples/jai
+    bash build.sh
+    popd
+  fi
 }
 
 build_tests() {
@@ -52,6 +59,13 @@ build_tests() {
   pushd ./tests/c3
   bash build.sh
   popd
+
+  if [ "$(uname -m)" = x86_64 ]; then
+    echo "building Jai tests"
+    pushd ./tests/jai
+    bash build.sh
+    popd
+  fi
 }
 
 if [ "$1" == "examples" ]; then
