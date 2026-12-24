@@ -17,6 +17,8 @@ set_tl :: proc "contextless" () {
 @(export, link_name = "odin_main")
 main :: proc "c" (argc: i32, argv: [^]cstring) -> i32 {
     // Sets up thread locals since the dynamic linker did not.
+    error := sd.c_tls_init((^u64)(uintptr(argv) - size_of(u64)))
+    runtime.assert_contextless(error == .None)
     sd.init(argc, argv)
     defer sd.deinit()
     context = runtime.default_context()

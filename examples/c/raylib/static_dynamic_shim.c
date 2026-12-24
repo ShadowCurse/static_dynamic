@@ -22,9 +22,11 @@ enum {
   SD_SHIM_InitWindow,
   SD_SHIM_SetTargetFPS,
   SD_SHIM_WindowShouldClose,
+  SD_SHIM___fprintf_chk,
   SD_SHIM___printf_chk,
   SD_SHIM_puts,
   SD_SHIM_sinf,
+  SD_SHIM_stderr,
   SD_SHIM_TARGETS_COUNT,
 };
 
@@ -51,9 +53,11 @@ const char* const sd_shim_targets_names[SD_SHIM_TARGETS_COUNT] = {
   [SD_SHIM_InitWindow]        = "InitWindow",
   [SD_SHIM_SetTargetFPS]      = "SetTargetFPS",
   [SD_SHIM_WindowShouldClose] = "WindowShouldClose",
+  [SD_SHIM___fprintf_chk]     = "__fprintf_chk",
   [SD_SHIM___printf_chk]      = "__printf_chk",
   [SD_SHIM_puts]              = "puts",
   [SD_SHIM_sinf]              = "sinf",
+  [SD_SHIM_stderr]            = "stderr",
 };
 
 const unsigned sd_shim_targets_count = SD_SHIM_TARGETS_COUNT;
@@ -90,11 +94,87 @@ SD_SHIM_FUNCTION_TRAMPOLINE(GetFrameTime,      6);
 SD_SHIM_FUNCTION_TRAMPOLINE(InitWindow,        7);
 SD_SHIM_FUNCTION_TRAMPOLINE(SetTargetFPS,      8);
 SD_SHIM_FUNCTION_TRAMPOLINE(WindowShouldClose, 9);
-SD_SHIM_FUNCTION_TRAMPOLINE(__printf_chk,      10);
-SD_SHIM_FUNCTION_TRAMPOLINE(puts,              11);
-SD_SHIM_FUNCTION_TRAMPOLINE(sinf,              12);
+SD_SHIM_FUNCTION_TRAMPOLINE(__fprintf_chk,     10);
+SD_SHIM_FUNCTION_TRAMPOLINE(__printf_chk,      11);
+SD_SHIM_FUNCTION_TRAMPOLINE(puts,              12);
+SD_SHIM_FUNCTION_TRAMPOLINE(sinf,              13);
 
 
+
+void* stderr;
+
+
+#if defined(__x86_64__)
+  // Returns the GOT slot address. `lea` with `GOTPCREL` is never relaxed, so the slot always
+  // exists, but it is only used by the code if the linker did not relax the code's GOT loads.
+  #define SD_SHIM_DATA_PROBE(name)                          \
+    __asm__(".pushsection .text\n"                          \
+            ".balign 4\n"                                   \
+            "sd_shim_probe_" #name ":\n"                    \
+            "  leaq " #name "@GOTPCREL(%rip), %rax\n"       \
+            "  ret\n"                                       \
+            ".popsection\n")
+#elif defined(__aarch64__)
+  // Never executed. `sd_shim_get_got_slot` decodes the slot address from these instructions.
+  // If the linker relaxes it the same way as the GOT loads of the code, the slot does not exist
+  // and the `sd_shim_get_got_slot` will return 0.
+  #define SD_SHIM_DATA_PROBE(name)                          \
+    __asm__(".pushsection .text\n"                          \
+            ".balign 4\n"                                   \
+            "sd_shim_probe_" #name ":\n"                    \
+            "  adrp x16, :got:" #name "\n"                  \
+            "  ldr  x16, [x16, :got_lo12:" #name "]\n"      \
+            ".popsection\n")
+  // With newer toolchains (clang/zig cc to assemble, mold/lld/wild >= 0.11 to link) the probe can
+  // return the GOT slot address like on x86_64, using a 32 bit offset to the slot
+  // (`R_AARCH64_GOTPCREL32`). GNU as and GNU ld (2.46) don't support it. Like on x86_64, the slot
+  // then always exists. `sd_shim_get_got_slot` then just calls the probe.
+  // #define SD_SHIM_DATA_PROBE(name)
+  //   __asm__(".pushsection .text\n"
+  //           ".balign 4\n"
+  //           "sd_shim_probe_" #name ":\n"
+  //           "  adr   x0, 1f\n"
+  //           "  ldrsw x1, [x0]\n"
+  //           "  add   x0, x0, x1\n"
+  //           "  ret\n"
+  //           "1:\n"
+  //           "  .word " #name "@GOTPCREL\n"
+  //           ".popsection\n")
+#endif
+
+SD_SHIM_DATA_PROBE(stderr);
+extern const unsigned char sd_shim_probe_stderr[];
+
+static const unsigned char* const sd_shim_data_probes[] = {
+  sd_shim_probe_stderr,
+};
+
+static void** sd_shim_get_got_slot(const unsigned char* probe) {
+#if defined(__x86_64__)
+  return ((void** (*)(void))probe)();
+#elif defined(__aarch64__)
+  const unsigned* instructions = (const unsigned*)probe;
+  // `adrp`, unless relaxed to `nop`/`adr`
+  if ((instructions[0] & 0x9f000000u) != 0x90000000u) {
+    return 0;
+  }
+  // 64 bit `ldr` with unsigned offset, unless relaxed to `add`
+  if ((instructions[1] & 0xffc00000u) != 0xf9400000u) {
+    return 0;
+  }
+  // `adrp` immediate is a signed 21 bit page offset split into `immhi:immlo`.
+  long immediate = (long)((((instructions[0] >> 5) & 0x7ffff) << 2) | ((instructions[0] >> 29) & 3));
+  immediate = (immediate << 43) >> 43;
+
+  unsigned long page = ((unsigned long)probe & ~0xffful) + (unsigned long)(immediate << 12);
+
+  // `ldr` offset is scaled by the 8 byte access size.
+  return (void**)(page + ((instructions[1] >> 10) & 0xfff) * 8);
+
+  // For the `R_AARCH64_GOTPCREL32` probe, same as on x86_64:
+  // return ((void** (*)(void))probe)();
+#endif
+}
 
 
 static void* sd_shim_lookup(void** libraries, int libraries_count, const char* name) {
@@ -127,6 +207,22 @@ sd_shim_error sd_shim_init(void) {
       sd_shim_targets[i] = sd_shim_lookup(libraries, libraries_count, sd_shim_targets_names[i]);
       if (!sd_shim_targets[i]) {
         error = SD_SHIM_ERROR_MISSING_IMPORTS;
+      }
+    }
+  }
+
+  {
+    // Data imports come after the functions in `sd_shim_targets`.
+    for (int i = 0; i < 1; i += 1) {
+      void** symbol = sd_shim_targets[14 + i];
+      if (symbol) {
+        void** slot = sd_shim_get_got_slot(sd_shim_data_probes[i]);
+        if (slot) {
+          *slot = symbol;
+        } else {
+          sd_shim_targets[14 + i] = 0;
+          error = SD_SHIM_ERROR_MISSING_IMPORTS;
+        }
       }
     }
   }

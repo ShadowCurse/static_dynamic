@@ -1,6 +1,7 @@
 package app
 
 import "core:sys/linux"
+import "base:runtime"
 
 import sd "../../.."
 
@@ -16,13 +17,17 @@ printf_fn :: #type proc "c" (format: cstring, #c_vararg args: ..any) -> i32
 
 @(export, link_name = "odin_main")
 main :: proc "c" (argc: i32, argv: [^]cstring) -> i32 {
-    sd.init(argc, argv)
-    defer sd.deinit()
-
     if sd.got.result.success == 0 {
+        error := sd.c_tls_init((^u64)(uintptr(argv) - size_of(u64)))
+        runtime.assert_contextless(error == .None)
+
+        // No libc to call, so only raw syscalls work here.
         linux.write(linux.STDERR_FILENO, transmute([]u8)string("error during linker loading, aborting\n"))
         return 1
     }
+
+    sd.init(argc, argv)
+    defer sd.deinit()
 
     libc := sd.got.fns.dlopen("libc.so.6", sd.RTLD_NOW)
     libm := sd.got.fns.dlopen("libm.so.6", sd.RTLD_NOW)

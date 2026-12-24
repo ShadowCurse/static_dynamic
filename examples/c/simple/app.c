@@ -17,7 +17,9 @@ static inline int my_write(sd_u64 fd, void* buf, sd_u64 len) {
 int main(int argc, char** argv) {
   if (!sd_got.success) {
     sd_c_tls_init((sd_u64*)(argv - 1));
-    my_write(0, "error during linker loading, aborting\n", 38);
+    // No libc to call, so only raw syscalls work here.
+    static const char message[] = "error during linker loading, aborting\n";
+    my_write(2, message, sizeof(message) - 1);
     return tl_a;
   }
 

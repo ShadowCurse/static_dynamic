@@ -23,18 +23,33 @@ draw_text           :: (text: *u8, x: s32, y: s32, size: s32, color: Color) #for
 end_drawing         :: () #foreign "EndDrawing";
 close_window        :: () #foreign "CloseWindow";
 
+raw_write :: (fd: u64, text: string) #no_context {
+    number: u64 = 1; // SYS_write
+    data := cast(u64) text.data;
+    count := cast(u64) text.count;
+    #asm SYSCALL_SYSRET {
+        number === a;
+        fd     === di;
+        data   === si;
+        count  === d;
+        syscall rcx: gpr === c, r11: gpr === 11, number, fd, data, count;
+    }
+}
+
 #program_export "main"
 main_c :: (argc: s32, argv: **u8) -> s32 #c_call {
     if sd.got.result.success == 0 {
-      return 1;
+        // No libc to call, so only raw syscalls work here.
+        raw_write(2, "error during linker loading, aborting\n");
+        return 1;
     }
     shim_error := sd.shim_init();
-    push_context sd.init(argc, argv).* {
+    push_context __jai_runtime_init(argc, argv).* {
         if shim_error != .NONE {
             names := sd.shim_targets_names();
             for target, i: sd.shim_targets() {
                 if names[i] && !target {
-                    print("missing % symbol, is libraylib.so in LD_LIBRARY_PATH?\n", to_string(names[i]));
+                    print("missing % symbol\n", to_string(names[i]), to_standard_error = true);
                 }
             }
             return 2;

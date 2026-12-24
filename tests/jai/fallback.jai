@@ -6,7 +6,7 @@ sd :: #import,file "../../static_dynamic.jai";
 
 #program_export "main"
 main_c :: (argc: s32, argv: **u8) -> s32 #c_call {
-    push_context sd.init(argc, argv).* {
+    push_context __jai_runtime_init(argc, argv).* {
         assert(sd.got.result.success == 0);
         assert(sd.got.result.error == .NO_BOUNCE_BINARY);
 

@@ -14,7 +14,9 @@ export fn main(argc: u64, argv: [*]const [*:0]const u8) callconv(.c) i32 {
     sd.init(argc, argv);
 
     if (sd.got.result.success == 0) {
-        std.log.err("error during linker loading: {t}", .{sd.got.result.@"error"});
+        // No libc to call, so only raw syscalls work here.
+        const message = "error during linker loading, aborting\n";
+        _ = std.os.linux.write(std.os.linux.STDERR_FILENO, message, message.len);
         return 1;
     }
     if (sd.shim_init() != .none) {

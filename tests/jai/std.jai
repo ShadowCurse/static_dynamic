@@ -11,7 +11,7 @@ main_c :: (argc: s32, argv: **u8) -> s32 #c_call {
     if sd.shim_init() != .NONE {
       return 2;
     }
-    push_context sd.init(argc, argv).* {
+    push_context __jai_runtime_init(argc, argv).* {
         arguments := get_command_line_arguments();
         assert(arguments.count == argc);
         assert(arguments[0] == to_string(argv[0]));
@@ -21,7 +21,7 @@ main_c :: (argc: s32, argv: **u8) -> s32 #c_call {
         for 0..999 array_add(*values, it);
         assert(values[999] == 999);
 
-        // The temporary storage was set up by `sd.init`.
+        // The temporary storage was set up by `__jai_runtime_init`.
         text := tprint("% %", 42, "temp");
         assert(text == "42 temp");
         reset_temporary_storage();

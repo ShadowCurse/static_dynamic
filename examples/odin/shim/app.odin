@@ -23,6 +23,10 @@ tl_counter: u32
 @(export, link_name = "odin_main")
 main :: proc "c" (argc: i32, argv: [^]cstring) -> i32 {
     if sd.got.result.success == 0 {
+        error := sd.c_tls_init((^u64)(uintptr(argv) - size_of(u64)))
+        runtime.assert_contextless(error == .None)
+
+        // No libc to call, so only raw syscalls work here.
         linux.write(linux.STDERR_FILENO, transmute([]u8)string("error during linker loading, aborting\n"))
         return 1
     }

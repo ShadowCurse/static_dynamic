@@ -10,7 +10,8 @@ fn CInt main_c(CInt argc, ZString* argv) @export("main")
     assert(sd::got.result.error == Error.NO_BOUNCE_BINARY);
 
     // Sets up thread locals since the dynamic linker did not.
-    sd::init(argv);
+    Error error = sd::c_tls_init((ulong*)argv - 1);
+    assert(error == Error.NONE);
 
     assert(tl == 5);
     foreach (value : tl_array) assert(value == 0);

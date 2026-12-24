@@ -88,18 +88,4 @@ extern fn void run_init(CInt argc, ZString* argv) @cname("sd_run_init");
 *>
 extern fn void run_fini() @cname("sd_run_fini");
 
-extern fn Error c_tls_init(ulong* sp) @cname("sd_c_tls_init") @private;
-
-<*
- Sets up thread locals of the main thread if loading of the dynamic linker failed, since otherwise the
- dynamic linker does it. Should be called at the beginning of `main`. Must be called only once.
-*>
-fn void init(ZString* argv)
-{
-    if (got.result.success == 0)
-    {
-        // The initial stack pointer is right before `argv`.
-        Error error = c_tls_init((ulong*)argv - 1);
-        assert(error == Error.NONE);
-    }
-}
+extern fn Error c_tls_init(ulong* sp) @cname("sd_c_tls_init");

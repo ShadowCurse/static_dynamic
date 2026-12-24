@@ -13,7 +13,7 @@ main_c :: (argc: s32, argv: **u8) -> s32 #c_call {
     if sd.shim_init() != .NONE {
       return 2;
     }
-    push_context sd.init(argc, argv).* {
+    push_context __jai_runtime_init(argc, argv).* {
         assert(order_count == 0);
 
         sd.run_init(argc, argv);

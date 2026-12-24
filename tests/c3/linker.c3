@@ -3,8 +3,6 @@ import sd;
 
 fn CInt main_c(CInt argc, ZString* argv) @export("main")
 {
-    sd::init(argv);
-
     assert(sd::got.result.success != 0);
     assert(sd::got.fns.dlopen != null);
     assert(sd::got.fns.dlsym != null);

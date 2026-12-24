@@ -96,22 +96,14 @@ foreign sd {
     @(link_name = "sd_run_fini")
     run_fini :: proc() ---
 
-    @(private)
     @(link_name = "sd_c_tls_init")
     c_tls_init :: proc(sp: ^u64) -> Error ---
 }
 
-// Does what Odin's own `main` does before the entry point, since `-no-entry-point` skips it: sets
-// `runtime.args__` (`os.args`) and runs `@(init)` procs. If loading of the dynamic linker failed,
-// it also sets up thread locals of the main thread. Should be called at the beginning of `main`,
-// but after `shim_init` and `run_init` if they are used: `@(init)` procs can call libc and C code.
+// Does what Odin's own `main` does before the entry point, since `-no-entry-point` skips it.
+// Check `sd.got.result.success` before calling it.
 // Must be called only once.
 init :: proc "contextless" (argc: i32, argv: [^]cstring) {
-    if got.result.success == 0 {
-        // The initial stack pointer is right before `argv`.
-        error := c_tls_init((^u64)(uintptr(argv) - size_of(u64)))
-        runtime.assert_contextless(error == .None)
-    }
     runtime.args__ = argv[:argc]
     context = runtime.default_context()
     runtime._startup_runtime()

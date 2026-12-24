@@ -26,10 +26,11 @@ extern fn void close_window() @cname("CloseWindow");
 
 fn CInt main_c(CInt argc, ZString* argv) @export("main")
 {
-    sd::init(argv);
-
     if (sd::got.result.success == 0)
     {
+        Error error = sd::c_tls_init((ulong*)argv - 1);
+        assert(error == Error.NONE);
+
         // No libc to call, so only raw syscalls work here.
         String message = "error during linker loading, aborting\n";
         @syscall(env::X86_64 ??? 1 : 64, 2, (uptr)message.ptr, message.len);
@@ -40,9 +41,8 @@ fn CInt main_c(CInt argc, ZString* argv) @export("main")
         ZString[] names = sd::shim_targets_names();
         foreach (i, target : sd::shim_targets())
         {
-            if (names[i] != null && target == null)
-            {
-                io::eprintfn("missing %s symbol, is libraylib.so in LD_LIBRARY_PATH?", names[i]);
+            if (names[i] != null && target == null) {
+              io::eprintfn("missing %s symbol", names[i]);
             }
         }
         return 2;

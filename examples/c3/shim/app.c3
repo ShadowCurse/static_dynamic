@@ -10,10 +10,12 @@ tlocal uint tl_counter;
 
 fn CInt main_c(CInt argc, ZString* argv) @export("main")
 {
-    sd::init(argv);
-
     if (sd::got.result.success == 0)
     {
+        Error error = sd::c_tls_init((ulong*)argv - 1);
+        assert(error == Error.NONE);
+
+        // No libc to call, so only raw syscalls work here.
         String message = "error during linker loading, aborting\n";
         @syscall(env::X86_64 ??? 1 : 64, 2, (uptr)message.ptr, message.len);
         return 1;

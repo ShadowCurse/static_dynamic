@@ -22,7 +22,6 @@ fn int body(void* arg)
 
 fn CInt main_c(CInt argc, ZString* argv) @export("main")
 {
-    sd::init(argv);
     assert(sd::got.result.success != 0);
     assert(sd::shim_init() == ShimError.NONE);
 

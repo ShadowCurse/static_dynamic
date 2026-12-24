@@ -84,14 +84,3 @@ run_init :: (argc: s32, argv: **u8) #foreign "sd_run_init";
 // Runs destructors (`.fini_array`) of the program. Call it at the end of `main`, it is not called
 // on `exit`. Must be called only once.
 run_fini :: () #foreign "sd_run_fini";
-
-// Just calls `__jai_runtime_init`. Provided for consistency with other bindings.
-// Check the `__system_entry_point` in the `modules/Runtime_Support.jai` to see how original module works.
-// Usage:
-// ```jai
-// push_context sd.init(argc, argv).* { ... }
-// ```
-// Should be called at the beginning of `main`, but after `shim_init` if it is used. Must be called only once.
-init :: (argc: s32, argv: **u8) -> *#Context #c_call {
-    return __jai_runtime_init(argc, argv);
-}
