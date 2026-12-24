@@ -51,6 +51,12 @@
 # value and will read from it. As you can imagine this is incorrect since this pointer is just 8 zeroed bytes
 # never touched by anything at any point in time.
 #
+# [NOTE]
+# These compiler/linker flags are ONLY needed if object files need to access external data.
+# If there are no external data access you don't need to use them.
+# To check if external data is present, check the output shim file for lines from `DATA_TEMPLATE`
+# and `DATA_INIT_TEMPLATE` from below.
+#
 # ## RELRO
 # When GOT table is created, the static linker adds PT_GNU_RELRO phdr to tell the dynamic linker to
 # make the GOT table read-only after it has patched it. In our case we are the linker and we are
