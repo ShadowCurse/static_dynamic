@@ -52,6 +52,18 @@ look there for more details.
 
 ## Usage
 
+Take a look at `examples` and `tests` directories.
+
+To build everything run:
+
+```bash
+$ bash ./build.sh
+```
+
+Resulting binaries will be in `build/examples/*`
+
+## Options
+
 ### Bounce file
 
 The bounce file can be overwritten by defining `SD_BOUNCE_BINARY` (default `/bin/sh`).
@@ -64,43 +76,9 @@ This value can be overwritten by defining `SD_PHDRS_MAX` (default `16`).
 
 This value can be overwritten by defining `SD_LINKER_PATH_MAX` (default `128`).
 
-#### Examples
-
-Take a look at the `examples` directory.
-
-To build all examples run:
-
-```bash
-$ bash ./build.sh examples
-```
-
-Resulting binaries will be in `build/examples/*`
+## Notes about languages
 
 ### C
-
-Just include the header to your application and ensure the `main` function signature is
-
-```c
-#define SD_IMPLEMENTATION
-#include "static_dynamic.h"
-
-int main(int argc, char** argv)
-```
-
-> [!NOTE]
->
-> Even though unlikely, there is still a possibility that loading the dynamic
-> linker will fail. To check if there was an error just check `sd_got.success`
-> and if there was one, `sd_got.error` will contain the error code. It is
-> advised to check for the `success` at the beginning of the `main`.
-
-If the linker was loaded successfully, `sd_got` will contain `dlopen`, `dlsym`,
-`dlclose`, `dlerror` function pointers. There are also `SD_RTLD_NOW` and
-`SD_RTLD_LAZY` macros already defined to avoid including additional headers.
-
-```c
-void* libc = sd_got.dlopen("libc.so.6", SD_RTLD_NOW);
-```
 
 #### Compilation flags
 
@@ -133,54 +111,6 @@ be set by `__init_tls` call).
 
 ### Zig
 
-First you need to add `_start` definition to your root module:
-
-```zig
-pub const _start = {};
-```
-
-This will tell Zig to not generate the `_start` symbol since it is already present in `static_dynamic.h`.
-
-The `main` function should be defined as:
-
-```zig
-export fn main(argc: u64, argv: [*]const [*:0]const u8) callconv(.c) i32
-```
-
-The first thing you would need to call inside `main` is `sd.init` which will
-perform setup of global variables inside Zig `std`. More about this down below.
-Additionally don't forget to check `sd.got.result.success` just in case.
-
-```zig
-export fn main(argc: u64, argv: [*]const [*:0]const u8) callconv(.c) i32 {
-    sd.init(argc, argv);
-    if (sd.got.result.success == 0) return 1;
-    ...
-}
-```
-
-The usage of provided functions is very close to the C version:
-
-```zig
-const libc = sd.got.fns.dlopen("libc.so.6", .{ .NOW = true });
-```
-
-#### `build.zig`
-
-All you need to do is to add C source file to your `root_module`:
-
-```zig
-const sd_c = b.addWriteFiles().add("static_dynamic.c",
-    \\#define SD_IMPLEMENTATION
-    \\#include "static_dynamic.h"
-);
-root_module.addCSourceFile(.{
-    .file = sd_c,
-    .flags = &[_][]const u8{ "-fno-stack-protector" },
-});
-root_module.addIncludePath(b.path("."));
-```
-
 #### About `sd.init`
 
 Zig needs to have some initialization performed in order for `std` to work
@@ -205,26 +135,6 @@ Linking with `musl` does not work. Compiling with `link_libc = true` and
 `crt1.o` unconditionally which defines its own `_start`. Working around this
 issue by compiling Zig code to object files and doing external linking will hit
 same issues as the C version.
-
-### Constructors and destructors
-
-Since the binary is static, nothing runs its `.preinit_array`/`.init_array`
-constructors and `.fini_array` destructors (`__attribute__((constructor))` and
-`__attribute__((destructor))` functions): `libc` only does it for dynamic
-binaries. Instead call `sd_run_init` once `sd_got.success` is checked and
-`sd_run_fini` (`sd.run_fini`) at the end of `main`. When the shim is used, call
-`sd_run_init` after `sd_shim_init`, since constructors may call forwarded
-functions.
-
-```c
-int main(int argc, char** argv) {
-  if (!sd_got.success) return 1;
-  sd_run_init(argc, argv);
-  ...
-  sd_run_fini();
-  return 0;
-}
-```
 
 ### Testing
 
