@@ -15,6 +15,11 @@ build_examples() {
   pushd ./examples/zig
   bash build.sh
   popd
+
+  echo "building Odin examples"
+  pushd ./examples/odin
+  bash build.sh
+  popd
 }
 
 build_tests() {
@@ -31,6 +36,11 @@ build_tests() {
   echo "building Zig tests"
   pushd ./tests/zig
   zig build -p ../../build/tests/zig --prefix-exe-dir .
+  popd
+
+  echo "building Odin tests"
+  pushd ./tests/odin
+  bash build.sh
   popd
 }
 

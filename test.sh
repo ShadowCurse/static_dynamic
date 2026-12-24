@@ -90,3 +90,17 @@ run build/tests/zig/exit                       3 "output must be flushed"
 run build/tests/zig/constructors_destructors   0
 # No linker
 run build/tests/zig/fallback                   0
+
+echo "############ Odin tests ############"
+# Linker is fine
+run build/tests/odin/linker                     0
+run build/tests/odin/constructors_destructors   0
+run build/tests/odin/exit                       3 "output must be flushed"
+run build/tests/odin/std                        0 "fmt works"
+run build/tests/odin/threads                    0
+case $(uname -m) in
+  x86_64)  run build/tests/odin/panic         132 "panic on purpose" ;; # SIGILL
+  aarch64) run build/tests/odin/panic         133 "panic on purpose" ;; # SIGTRAP
+esac
+# No linker
+run build/tests/odin/fallback                   0
