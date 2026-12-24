@@ -20,6 +20,11 @@ build_examples() {
   pushd ./examples/odin
   bash build.sh
   popd
+
+  echo "building C3 examples"
+  pushd ./examples/c3
+  bash build.sh
+  popd
 }
 
 build_tests() {
@@ -40,6 +45,11 @@ build_tests() {
 
   echo "building Odin tests"
   pushd ./tests/odin
+  bash build.sh
+  popd
+
+  echo "building C3 tests"
+  pushd ./tests/c3
   bash build.sh
   popd
 }

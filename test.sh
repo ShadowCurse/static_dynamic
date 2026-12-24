@@ -104,3 +104,17 @@ case $(uname -m) in
 esac
 # No linker
 run build/tests/odin/fallback                   0
+
+echo "############# C3 tests #############"
+# Linker is fine
+run build/tests/c3/linker                     0
+run build/tests/c3/constructors_destructors   0 "finalizer ran"
+run build/tests/c3/exit                       3 "output must be flushed"
+run build/tests/c3/std                        0 "std works"
+run build/tests/c3/threads                    0
+case $(uname -m) in
+  x86_64)  run build/tests/c3/panic         132 "panic on purpose" ;; # SIGILL
+  aarch64) run build/tests/c3/panic         133 "panic on purpose" ;; # SIGTRAP
+esac
+# No linker
+run build/tests/c3/fallback                   0

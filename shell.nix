@@ -8,5 +8,6 @@ pkgs.mkShell {
     gcc
     zig
     odin
+    c3c
   ];
 }
